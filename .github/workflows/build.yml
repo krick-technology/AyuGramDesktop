@@ -1,0 +1,101 @@
+name: Build AyuGram Desktop (Windows x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'Telegram/**'
+      - 'cmake/**'
+      - '.github/workflows/build.yml'
+      - 'CMakeLists.txt'
+      - '.gitmodules'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ayugram-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Windows x64 / MSVC / Debug
+    runs-on: windows-2022
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Enable long paths
+        shell: pwsh
+        run: git config --global core.longpaths true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Initialize MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          toolset: '14.44'
+
+      - name: Prepare AyuGram build dependencies
+        shell: cmd
+        run: Telegram\build\prepare\win.bat skip-release
+
+      - name: Configure CMake project
+        shell: cmd
+        working-directory: Telegram
+        run: configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627
+
+      - name: Build AyuGram
+        shell: pwsh
+        run: cmake --build out --config Debug --target Telegram --parallel 2
+
+      - name: Assemble portable output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'out/Debug/AyuGram.exe'
+          if (-not (Test-Path $exe -PathType Leaf)) {
+            $exe = Join-Path $PWD 'out/Debug/Telegram.exe'
+          }
+          if (-not (Test-Path $exe -PathType Leaf)) {
+            Write-Error 'Build completed, but neither AyuGram.exe nor Telegram.exe was found in out/Debug.'
+          }
+
+          $destination = Join-Path $PWD 'artifacts/AyuGram-Windows-x64'
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Copy-Item -Path (Join-Path $PWD 'out/Debug/*') -Destination $destination -Recurse -Force
+
+          $builtExe = Join-Path $destination (Split-Path $exe -Leaf)
+          if (-not (Test-Path $builtExe -PathType Leaf)) {
+            Write-Error "Executable was not copied to the package directory: $builtExe"
+          }
+
+          @(
+            'AyuGram Desktop - Windows x64',
+            '',
+            "Executable: $(Split-Path $builtExe -Leaf)",
+            'Configuration: Debug',
+            'Architecture: x64',
+            '',
+            'Run the executable from this folder. Keep the accompanying folders and files together.'
+          ) | Set-Content -Path (Join-Path $destination 'BUILD-INFO.txt') -Encoding UTF8
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-Windows-x64
+          path: artifacts/AyuGram-Windows-x64/
+          if-no-files-found: error
+          retention-days: 14

@@ -186,7 +186,7 @@ envForThirdPartyKey = hashlib.sha1(envForThirdPartyKeyString.encode('utf-8')).he
 modifiedEnv = os.environ.copy()
 if mac and macRelease:
     modifiedEnv.pop('TOOLCHAINS', None)
-    modifiedEnv['PREPARE_DIR'] = scriptPath
+modifiedEnv['PREPARE_DIR'] = scriptPath
 for key in environment:
     modifiedEnv[key] = environment[key]
 if win and 'NoDefaultCurrentDirectoryInExePath' in modifiedEnv:
@@ -1999,9 +1999,9 @@ win_mac:
     git checkout FETCH_HEAD
     git apply ../patches/wallet-engine.patch
 win:
-    git apply "%ROOT_DIR%/Telegram/build/prepare/wallet-engine-serde.patch"
+    git apply "%PREPARE_DIR%/wallet-engine-serde.patch"
 mac:
-    git apply "$ROOT_DIR/Telegram/build/prepare/wallet-engine-serde.patch"
+    git apply "$PREPARE_DIR/wallet-engine-serde.patch"
 """)
 
 tinyasrRevision = 'e034289132667fa8e87dd8d474a4dc59d447b2dc'

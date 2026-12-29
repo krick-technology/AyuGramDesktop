@@ -1998,6 +1998,10 @@ win_mac:
     git fetch --depth=1 origin """ + walletEngineRevision + """
     git checkout FETCH_HEAD
     git apply ../patches/wallet-engine.patch
+win:
+    git apply "%ROOT_DIR%/Telegram/build/prepare/wallet-engine-serde.patch"
+mac:
+    git apply "$ROOT_DIR/Telegram/build/prepare/wallet-engine-serde.patch"
 """)
 
 tinyasrRevision = 'e034289132667fa8e87dd8d474a4dc59d447b2dc'

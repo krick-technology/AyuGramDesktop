@@ -52,10 +52,35 @@ jobs:
         shell: cmd
         run: Telegram\build\prepare\win.bat skip-release
 
+      - name: Free up disk space
+        shell: bash
+        run: |
+          bash Telegram/build/prune_libraries.sh ../Libraries/win64 tdesktop_rust/out \
+            -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' \
+            -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' \
+            -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' \
+            -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' \
+            -o -path '*/src/wallet_engine/*'
+
+      - name: Disable compiler PDB generation
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem "$env:ProgramFiles\CMake\share\cmake-*\Modules\Platform\Windows-MSVC.cmake"
+          if (-not $files) {
+            throw 'Windows-MSVC.cmake not found'
+          }
+          foreach ($file in $files) {
+            $content = Get-Content -Raw $file.FullName
+            $updated = $content.Replace('${_Zi}', '')
+            if ($updated -ne $content) {
+              Set-Content -Path $file.FullName -Value $updated -NoNewline
+            }
+          }
+
       - name: Configure CMake project
         shell: cmd
         working-directory: Telegram
-        run: configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627
+        run: configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
 
       - name: Build AyuGram
         shell: pwsh
